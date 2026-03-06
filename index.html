@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pesaje · Sunrise · Palace Resorts</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+<style>
+:root{--green:#00c896;--bg:#0f1117;--surface:#1a1d27;--s2:#21253a;--border:rgba(255,255,255,0.07);--text:#e8ecf0;--muted:#6b7a8d;--org:#ff9f43;--inorg:#48dbfb;--comp:#a29bfe;--red:#ff6b6b}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;flex-wrap:wrap;gap:8px}
+.top-btns{display:flex;gap:5px;flex-wrap:wrap}
+.top-btn{border:none;padding:7px 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+.main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin-bottom:12px}
+.lbl{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px}
+.tabs{display:flex;gap:7px;margin-bottom:16px}
+.tab{flex:1;padding:9px;border-radius:11px;border:1.5px solid rgba(255,255,255,0.08);background:var(--surface);color:var(--muted);font-weight:700;font-size:12px;cursor:pointer}
+.tab.active{border-color:var(--green);background:rgba(0,200,150,0.1);color:var(--green)}
+.voz-input{width:100%;min-height:62px;background:var(--s2);border:2px solid rgba(0,200,150,0.4);border-radius:12px;padding:12px 14px;font-size:16px;color:var(--text);font-family:inherit;outline:none;resize:none;line-height:1.5}
+.voz-input:focus{border-color:var(--green)}
+.auto-status{border-radius:10px;padding:10px 14px;margin-top:10px;font-size:13px;text-align:center;font-weight:600;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;transition:all 0.3s}
+.auto-status.idle{background:rgba(0,200,150,0.05);border:1px solid rgba(0,200,150,0.1);color:var(--muted)}
+.auto-status.detecting{background:rgba(255,159,67,0.08);border:1px solid rgba(255,159,67,0.3);color:var(--org)}
+.auto-status.success{background:rgba(0,200,150,0.1);border:1px solid rgba(0,200,150,0.3);color:var(--green)}
+.auto-status.error{background:rgba(255,107,107,0.08);border:1px solid rgba(255,107,107,0.3);color:var(--red)}
+.progress-row{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.prog-item{flex:1;min-width:50px;background:var(--s2);border-radius:8px;padding:6px 4px;text-align:center;font-size:10px;font-weight:700;color:var(--muted);border:1.5px solid var(--border);transition:all 0.2s}
+.prog-item.ok{border-color:var(--green);color:var(--green);background:rgba(0,200,150,0.08)}
+.prog-item.missing{border-color:var(--red);color:var(--red)}
+input,select{background:var(--s2);border:1.5px solid var(--border);border-radius:10px;padding:10px 13px;font-size:15px;color:var(--text);font-family:inherit;width:100%;outline:none;-webkit-appearance:none;appearance:none;margin-bottom:4px}
+input:focus,select:focus{border-color:var(--green)}
+.pill{padding:8px 14px;border-radius:28px;border:2px solid var(--border);background:var(--s2);color:var(--muted);font-weight:700;font-size:13px;cursor:pointer;transition:all 0.15s}
+.save-btn{width:100%;padding:13px;background:var(--green);color:#0f1117;border:none;border-radius:11px;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:24px;font-family:inherit}
+.badge{display:inline-block;padding:2px 9px;border-radius:18px;font-size:11px;font-weight:700}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green);color:#0f1117;padding:10px 20px;border-radius:28px;font-weight:700;font-size:13px;transition:transform 0.35s cubic-bezier(.34,1.56,.64,1);z-index:999;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 14px}
+/* ÁREA ACUMULADO */
+.area-group{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.area-header{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);cursor:pointer}
+.area-pesajes{padding:10px 16px}
+.pesaje-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:13px}
+.pesaje-row:last-child{border-bottom:none}
+.area-total{padding:10px 16px;background:rgba(0,200,150,0.05);border-top:1px solid var(--border);display:flex;justify-content:space-between;font-weight:700;font-size:14px}
+.offline-badge{display:none;background:rgba(255,159,67,0.15);border:1px solid rgba(255,159,67,0.4);color:var(--org);padding:4px 10px;border-radius:20px;font-size:11px;font-weight:700}
+.horario-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06)}
+.horario-row:last-child{border-bottom:none}
+.confirm-tag{font-size:12px;color:var(--green);font-weight:600;margin-top:5px;display:block}
+.semana-card{background:rgba(0,200,150,0.05);border:1px solid rgba(0,200,150,0.2);border-radius:12px;padding:14px;margin-bottom:12px}
+.countdown{display:inline-block;width:26px;height:26px;border-radius:50%;background:rgba(0,200,150,0.2);color:var(--green);font-weight:900;font-size:13px;text-align:center;line-height:26px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:8px">
+    <div style="width:8px;height:8px;background:var(--green);border-radius:50%"></div>
+    <div>
+      <div style="font-size:14px;font-weight:700">Pesaje · Sunrise</div>
+      <div style="font-size:10px;color:var(--muted)">Palace Resorts</div>
+    </div>
+    <span class="offline-badge" id="offline-badge">⚡ Sin internet</span>
+  </div>
+  <div class="top-btns">
+    <button class="top-btn" style="background:rgba(0,200,150,0.15);color:var(--green)" onclick="exportarDia()">⬇️ Excel</button>
+    <button class="top-btn" style="background:rgba(72,219,251,0.15);color:var(--inorg)" onclick="compartirWhatsApp()">📲 WA</button>
+    <button class="top-btn" style="background:rgba(162,155,254,0.15);color:var(--comp)" onclick="enviarCorreo(false)">📧 Email</button>
+    <button class="top-btn" style="background:rgba(255,107,107,0.15);color:var(--red)" onclick="cerrarDia()">🌙 Cerrar</button>
+  </div>
+</div>
+
+<div class="main">
+  <div id="banner" class="card" style="margin-bottom:12px"></div>
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat" style="grid-column:1/-1">
+      <div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">Total hoy</div>
+      <div style="font-size:22px;font-weight:800;font-family:monospace;color:var(--green)" id="stat-total">0 kg</div>
+    </div>
+    <div class="stat"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">🟠 Orgánica</div><div style="font-size:18px;font-weight:800;font-family:monospace;color:var(--org)" id="stat-org">0 kg</div></div>
+    <div class="stat"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">🔵 Inorgánica</div><div style="font-size:18px;font-weight:800;font-family:monospace;color:var(--inorg)" id="stat-inorg">0 kg</div></div>
+    <div class="stat" style="grid-column:1/-1"><div style="font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">🟣 Composta</div><div style="font-size:18px;font-weight:800;font-family:monospace;color:var(--comp)" id="stat-comp">0 kg</div></div>
+  </div>
+
+  <!-- SEMANA STATS -->
+  <div class="semana-card" id="semana-card" style="display:none">
+    <div style="font-size:10px;color:var(--green);font-weight:700;text-transform:uppercase;margin-bottom:8px">📅 Acumulado semana</div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-size:20px;font-weight:800;font-family:monospace;color:var(--green)" id="stat-semana">0 kg</div>
+        <div style="font-size:11px;color:var(--muted)" id="stat-dias-semana">0 días registrados</div>
+      </div>
+      <button onclick="exportarSemana()" style="background:rgba(0,200,150,0.15);color:var(--green);border:1.5px solid rgba(0,200,150,0.3);padding:8px 14px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer">⬇️ Excel semana</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="tab-reg" onclick="switchTab('registro')">🎙️ Registrar</button>
+    <button class="tab" id="tab-areas" onclick="switchTab('areas')">📍 Áreas</button>
+    <button class="tab" id="tab-hor" onclick="switchTab('horarios')">🕐 Horarios</button>
+    <button class="tab" id="tab-list" onclick="switchTab('lista')">📋 <span id="count-badge">0</span></button>
+  </div>
+
+  <!-- PANEL REGISTRO -->
+  <div id="panel-registro">
+    <div class="card">
+      <span class="lbl">🎙️ Dictado — usa el micrófono del teclado</span>
+      <textarea class="voz-input" id="voz-campo" placeholder="Toca aquí → presiona 🎙️ del teclado → habla..." rows="3" oninput="onInput(this.value)"></textarea>
+      <div class="auto-status idle" id="auto-status">💬 Empieza a dictar para auto-detectar</div>
+      <div class="progress-row">
+        <div class="prog-item" id="prog-num">👤 Núm.</div>
+        <div class="prog-item" id="prog-area">📍 Área</div>
+        <div class="prog-item" id="prog-peso">⚖️ Peso</div>
+        <div class="prog-item" id="prog-tipo">♻️ Tipo</div>
+        <div class="prog-item ok" id="prog-turno">🕐 Turno</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:10px;line-height:1.8">
+        Ejemplo: <span style="color:var(--green);font-weight:700">"121604 bugambilia 18 kilos orgánica"</span><br>
+        Se guarda <b style="color:var(--green)">automáticamente</b> cuando detecta todo ✅
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">👤 Colaborador</span>
+      <input type="number" id="inp-num" placeholder="Número de colaborador..." oninput="buscarColab(this.value)">
+      <div id="colab-result"></div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">📍 Área</span>
+      <select id="inp-area" onchange="updArea()">
+        <option value="">Selecciona un área...</option>
+        <option>COCINA FRIA GENERAL</option><option>COCHAMBRE GENERAL</option>
+        <option>PASTELERIA</option><option>CHOCOLATERIA</option>
+        <option>COCINA FRIA ROOM SERVICE</option><option>COCINA CALIENTE ROOM SERVICE</option>
+        <option>ESCAMOCHE ROOM SERVICE</option><option>CARNICERIA</option>
+        <option>ESCAMOCHE COMEDOR</option><option>COCINA CALIENTE COMEDOR</option>
+        <option>BUGAMBILIA</option><option>GONDOLA</option><option>BISTRO</option>
+        <option>ASADERO</option><option>SMOKE</option><option>PIER 8</option>
+        <option>AGRA</option><option>TEPPANYAKI</option><option>MOMO</option>
+        <option>COCINA BANQUETES</option><option>MAQUINA LAVALOZA BANQUETES</option>
+        <option>BANQUETES</option><option>ESCUELA DE COCINA</option><option>EXPOCENTER</option>
+        <option>DELIGHT</option><option>POOL PIZZA</option><option>PEPES</option>
+        <option>PANADERIA</option><option>TIENDA DE HUESPEDES</option>
+        <option>TIENDA COLABORADORES</option><option>AREAS GENERALES</option>
+        <option>ALMACEN DE COCINA</option><option>ALMACEN DE BARES</option>
+        <option>FLORERIA</option><option>MANTENIMIENTO</option><option>OTRO</option>
+      </select>
+      <span id="area-confirm" class="confirm-tag"></span>
+    </div>
+
+    <div class="card">
+      <span class="lbl">⚖️ Peso (kg)</span>
+      <input type="number" id="inp-peso" placeholder="Peso en kg..." step="0.1" min="0" oninput="updPeso()">
+      <div id="peso-display" style="margin-top:5px;font-size:20px;font-weight:800;font-family:monospace;color:var(--green)"></div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">♻️ Tipo de residuo</span>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="pill" id="pill-org" onclick="selTipo('Orgánica')">🟠 Orgánica</button>
+        <button class="pill" id="pill-inorg" onclick="selTipo('Inorgánica')">🔵 Inorgánica</button>
+        <button class="pill" id="pill-comp" onclick="selTipo('Composta')">🟣 Composta</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <span class="lbl">🕐 Turno (auto por hora)</span>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="pill" id="pill-t1" onclick="selTurno('Turno 1')">1️⃣ T1 · 7am–3pm</button>
+        <button class="pill" id="pill-t2" onclick="selTurno('Turno 2')">2️⃣ T2 · 3pm–11pm</button>
+        <button class="pill" id="pill-t3" onclick="selTurno('Turno 3')">3️⃣ T3 · 11pm–7am</button>
+      </div>
+      <span id="turno-confirm" class="confirm-tag"></span>
+    </div>
+
+    <button class="save-btn" onclick="guardar()">✅ Guardar registro</button>
+  </div>
+
+  <!-- PANEL ÁREAS -->
+  <div id="panel-areas" style="display:none">
+    <div id="areas-list"><div style="text-align:center;padding:40px;color:var(--muted)">Sin registros aún</div></div>
+  </div>
+
+  <!-- PANEL HORARIOS -->
+  <div id="panel-horarios" style="display:none">
+    <div class="card">
+      <span class="lbl">🕐 Horarios de recepción</span>
+      <div id="horarios-list"></div>
+      <div style="margin-top:14px;font-size:11px;color:var(--muted);line-height:1.8">
+        📞 Supervisores:<br><span style="color:var(--text);font-weight:600">99888456799 · 9982418971</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL LISTA -->
+  <div id="panel-lista" style="display:none">
+    <div id="registros-list"><div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:44px;margin-bottom:10px">🌅</div><p>Sin registros aún</p></div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast-el"></div>
+
+<script>
+// ── DATOS ──
+const COLAB={121604:"Rosa Isela de Jesus Chan",109223:"Reyna Dolores Ceme Cetzal",121089:"Kimberlin Javier Broca",121146:"Jesus Alberto Dzib Baas",109625:"Maria Filomena Pool Quetzal",121572:"Vivian Jazmin Gonzalez Rodriguez",113556:"Florentino Canche Canche",86772:"Marisol Rodriguez Flores",118299:"Estrella Guadalupe May Alvarado",120938:"Carmibel Carrillo Ramirez",120309:"Maria del C. Perez Garcia",119711:"Brenda Yeymi Moreno Diaz",121104:"Julia Alvares Perez",117072:"Diana Ramirez Reyes",104037:"Karina Guadalupe Mex Yam",121000:"Ana Cristina Silva Hernandez",119766:"Orquidia Maldonado Garcia",116372:"Yadira Puc Iuit",117330:"Elizabeth Garcia Herrera",117605:"Elsy Gabriela May Cardenas",117449:"Regina Maythe Diaz Jimenez",121203:"Gabriela Alejandra Ayala Tejer",119582:"Luz Amayrani Toscano Juaquin",119584:"Leysi Cruz Uuh May",109817:"Daniela del Carmen Euan Pech",119365:"Blanca Isela Marin Dominguez",118364:"Julio Rodrigo Nahjuat Canul",120888:"Esther Jexciba de la Cruz Montiel",120909:"Luis Arturo Medina Paz",24342:"Deisi Maria Cohuo Quetzal",121363:"Victor Felipe Pech Moo",121105:"Julie Rubi Gonzales Mendez",120983:"Edyth Jazmin Poot Moo",110461:"Sandra Cruz Mendez",121270:"Luis Ubaldo Cazares Garcia",114619:"Blanca Ligia Uicab Cupul",110390:"Yolanda Esther Poot Hau",110290:"Marco Zacarias Piste Tun",106357:"Nery Dias Demeza",120962:"Alejandro D. Salazar Chavarria",114618:"Nestor Fabian Valentin Casabon",117905:"Joselin Elizabeth Cervantes H.",117972:"Lizbeth Aguilar Hernandez",118699:"Vanessa Hernandez Lopez",118050:"Isabel Gomez Aguirre",114995:"Lizbeth Aracely Poot Moo",116383:"Rosa Helena Hernandez Bautista",116213:"Camila Valeria Lozano Hernandez",111226:"Carmen Araceli Caamal Canche",119288:"Jesus Manuel Chable Gonzalez",118935:"Jessica Hernandez Alvarez",120464:"Cesar Antonio Sulub Tec",107232:"Rosa Isabel Gomez Perez",109310:"Luis Fernando Poot Koyoc",109787:"Daniel Alberto Canche May",112315:"Jose Fernely Ku Piste",119730:"Pedro Vidal Acopa",109612:"Luis Fernando Batun Puc",117413:"Rosa Maria Sanchez Castellanos",117978:"Gabriela Espinoza Sanchez",117998:"Bryan Eduardo Galvan Betanzo",116053:"Carlos Arturo Tamay Cupul",116453:"Jorge Saturnino Poot Moo",119304:"Manuel Mendez Ramirez",117208:"Natividad Hernandez Lara",115641:"Alejandra del C. Garcia Lazaro",116254:"Maximina Reyes Lopez",115409:"Maria Silvina Chi Uch",118395:"Wilmer Alexander Cobon Briceño",109458:"Luis Angel Aban Pech",119241:"Laura Estela Segovia Lopez",120599:"Yovana Valencia Siauruqui",121246:"Jose Angel Maldonado Sanchez",120460:"Maria Conchita Reyes Sanchez",120560:"Erick Alan Cruz Salmoran",121164:"Blanca Estela Hernandez Sanchez",120662:"Citri Ramirez Hernandez",120399:"Jose Luis de la Cruz Sanchez",120987:"Aurora Alvarez Alvarez",121713:"Leonardo Valenzuela Rivera",121019:"Diana Gabriela Martinez Gomez",121029:"Angelica Gabriela Cohuo Noh",118403:"Sandi Cristell Uscanga Torres",97916:"Miguel Angel Hay Balan",109121:"Luis Miguel Uc Cohuo",114050:"Ingrid Jocselin Ramirez Barriga",118770:"Elvin Orbel Vazquez Mendez",116498:"Gener Manuel Perez Garcia",118485:"Cristhian A. Sanchez Montiel",115729:"Sebastian Antonio Balbuena",121024:"Luci Graciela Chan Chuc",120468:"Williams Daniel Lopez Roda",120632:"Caren Arlet Constantino Tobilla",120347:"Cristian David Quiroga Olan",59777:"Regina Celeya Palacios",121183:"Ana Belen Diaz Avila",119745:"Esthefany Rubi Hernandez Cano",119714:"Juana Cricelda Sanchez Arcos",121111:"Adrian Arellano Talavera",121168:"Josmar Alejandro Chuc Poot",120804:"Andrea Nieva Santos",120988:"Fabiola Estrella Torrez",110270:"Jose Ismael Cauich Cetina",82479:"Marco Antonio Cauich Cauich",102705:"Miguel Angel Mendez Perez",103385:"Maria de Guadalupe Martinez Jimenez",64383:"Johnker de Jesus Alvarez Medina",54856:"Jesus Enrique Cupul Uc",97713:"Roberto Enrique Kumul Cohuo",91741:"Clara Ivet Cupul Canche",82037:"Bryan Alberto Almeyda Garcia"};
+
+const AREAS=["COCINA FRIA GENERAL","COCHAMBRE GENERAL","PASTELERIA","CHOCOLATERIA","COCINA FRIA ROOM SERVICE","COCINA CALIENTE ROOM SERVICE","ESCAMOCHE ROOM SERVICE","CARNICERIA","ESCAMOCHE COMEDOR","COCINA CALIENTE COMEDOR","BUGAMBILIA","GONDOLA","BISTRO","ASADERO","SMOKE","PIER 8","AGRA","TEPPANYAKI","MOMO","COCINA BANQUETES","MAQUINA LAVALOZA BANQUETES","BANQUETES","ESCUELA DE COCINA","EXPOCENTER","DELIGHT","POOL PIZZA","PEPES","PANADERIA","TIENDA DE HUESPEDES","TIENDA COLABORADORES","AREAS GENERALES","ALMACEN DE COCINA","ALMACEN DE BARES","FLORERIA","MANTENIMIENTO","OTRO"];
+const HORARIOS=[{i:"00:45",f:"01:00"},{i:"05:00",f:"06:00"},{i:"11:00",f:"11:30"},{i:"14:00",f:"16:00"},{i:"17:00",f:"18:00"},{i:"19:00",f:"20:00"},{i:"22:30",f:"23:30"}];
+const TIPO_COLORS={Organica:["#ff9f43","rgba(255,159,67,0.15)"],"Org\u00e1nica":["#ff9f43","rgba(255,159,67,0.15)"],Inorganica:["#48dbfb","rgba(72,219,251,0.15)"],"Inorg\u00e1nica":["#48dbfb","rgba(72,219,251,0.15)"],Composta:["#a29bfe","rgba(162,155,254,0.15)"]};
+const TIPO_STYLES={"Org\u00e1nica":["#ff9f43","rgba(255,159,67,0.4)","rgba(255,159,67,0.12)"],"Inorg\u00e1nica":["#48dbfb","rgba(72,219,251,0.4)","rgba(72,219,251,0.12)"],Composta:["#a29bfe","rgba(162,155,254,0.4)","rgba(162,155,254,0.12)"]};
+
+// ── ESTADO ──
+var registros = JSON.parse(localStorage.getItem('sunrise_v4') || '[]');
+var semana = JSON.parse(localStorage.getItem('sunrise_semana') || '[]'); // array de dias [{fecha,registros}]
+var tipoSel = '';
+var turnoSel = '';
+var autoTimer = null;
+var isOnline = navigator.onLine;
+
+// ── EMAILJS ──
+var EJS_SVC = 'service_8mjhx4f';
+var EJS_TPL = 'template_r7kcfjp';
+var EJS_KEY = 'NLqWusBp6CW6yD2Kq';
+emailjs.init(EJS_KEY);
+
+// ── OFFLINE ──
+window.addEventListener('online', function() {
+  isOnline = true;
+  document.getElementById('offline-badge').style.display = 'none';
+  toast('Conexion restaurada');
+});
+window.addEventListener('offline', function() {
+  isOnline = false;
+  document.getElementById('offline-badge').style.display = 'inline-block';
+  toast('Sin internet - modo offline activo', true);
+});
+if (!navigator.onLine) {
+  document.getElementById('offline-badge').style.display = 'inline-block';
+}
+
+// ── HORARIO ──
+function toMins(t){var p=t.split(":");return parseInt(p[0])*60+parseInt(p[1]);}
+function nowMins(){var d=new Date();return d.getHours()*60+d.getMinutes();}
+function isAbierto(){return HORARIOS.some(function(h){return nowMins()>=toMins(h.i)&&nowMins()<=toMins(h.f);});}
+function proximoH(){var n=nowMins();return HORARIOS.find(function(h){return toMins(h.i)>n;})||HORARIOS[0];}
+function getTurnoActual(){var h=new Date().getHours();if(h>=7&&h<15)return'Turno 1';if(h>=15&&h<23)return'Turno 2';return'Turno 3';}
+
+function renderBanner(){
+  var ok=isAbierto(),prox=proximoH(),b=document.getElementById('banner');
+  b.innerHTML='<div style="display:flex;align-items:center;gap:12px"><span style="font-size:22px">'+(ok?'🟢':'🔴')+'</span><div><div style="font-weight:700;font-size:14px;color:'+(ok?'var(--green)':'var(--red)')+'">'+(ok?'Recepcion ABIERTA':'Recepcion CERRADA')+'</div><div style="font-size:11px;color:var(--muted)">'+(ok?'Puedes registrar ahora':'Proximo: '+prox.i+' - '+prox.f)+'</div></div></div>';
+  b.style.background=ok?'rgba(0,200,150,0.08)':'rgba(255,107,107,0.08)';
+  b.style.border='1.5px solid '+(ok?'rgba(0,200,150,0.3)':'rgba(255,107,107,0.3)');
+}
+
+function switchTab(t){
+  ['registro','areas','horarios','lista'].forEach(function(p){
+    document.getElementById('panel-'+p).style.display=p===t?'block':'none';
+    var id='tab-'+(p==='registro'?'reg':p==='areas'?'areas':p==='horarios'?'hor':'list');
+    var el=document.getElementById(id);
+    if(el)el.classList.toggle('active',p===t);
+  });
+  if(t==='horarios')renderHorarios();
+  if(t==='lista')renderLista();
+  if(t==='areas')renderAreas();
+}
+
+function renderHorarios(){
+  var n=nowMins();
+  document.getElementById('horarios-list').innerHTML=HORARIOS.map(function(h){
+    var ok=n>=toMins(h.i)&&n<=toMins(h.f);
+    return'<div class="horario-row"><div style="width:9px;height:9px;border-radius:50%;background:'+(ok?'var(--green)':'#444')+';'+(ok?'box-shadow:0 0 8px var(--green)':'')+'"></div><div style="font-family:monospace;font-size:15px;font-weight:700;color:'+(ok?'var(--green)':'var(--text)')+'"> '+h.i+' - '+h.f+'</div>'+(ok?'<span style="background:rgba(0,200,150,0.15);color:var(--green);font-size:10px;font-weight:700;padding:2px 7px;border-radius:18px">AHORA</span>':'')+'</div>';
+  }).join('');
+}
+
+function toast(msg,err){
+  var el=document.getElementById('toast-el');
+  el.textContent=msg;el.style.background=err?'var(--red)':'var(--green)';el.style.color=err?'#fff':'#0f1117';
+  el.classList.add('show');setTimeout(function(){el.classList.remove('show');},2800);
+}
+
+function setStatus(cls,msg){
+  var el=document.getElementById('auto-status');
+  el.className='auto-status '+cls;el.innerHTML=msg;
+}
+
+// ── NORMALIZAR ──
+function norm(s){return s.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9\s]/g," ").replace(/\s+/g," ").trim();}
+
+// ── PARSE ──
+function parseTxt(txt){
+  var T=norm(txt);
+  var res={num:'',nombre:'',area:'',peso:'',tipo:'',turno:''};
+
+  // número - directo o fragmentado
+  var numFound='';
+  var matches=txt.match(/\d+/g)||[];
+  var directs=txt.match(/\b(\d{4,6})\b/g)||[];
+  for(var i=0;i<directs.length;i++){if(COLAB[directs[i]]){numFound=directs[i];break;}}
+  if(!numFound){
+    for(var len=2;len<=4;len++){
+      for(var i=0;i<=matches.length-len;i++){
+        var joined=matches.slice(i,i+len).join('');
+        if(joined.length>=4&&joined.length<=6&&COLAB[joined]){numFound=joined;break;}
+      }
+      if(numFound)break;
+    }
+  }
+  if(!numFound&&matches.length){
+    for(var len=2;len<=3;len++){
+      for(var i=0;i<=matches.length-len;i++){
+        var joined=matches.slice(i,i+len).join('');
+        if(joined.length>=4&&joined.length<=6){numFound=joined;break;}
+      }
+      if(numFound)break;
+    }
+  }
+  if(numFound){res.num=numFound;res.nombre=COLAB[numFound]||'';}
+
+  // área
+  var areaFound='';
+  for(var i=0;i<AREAS.length;i++){if(T.includes(norm(AREAS[i]))){areaFound=AREAS[i];break;}}
+  if(!areaFound){
+    for(var i=0;i<AREAS.length;i++){
+      var words=norm(AREAS[i]).split(' ').filter(function(w){return w.length>3;});
+      if(words.length&&words.every(function(w){return T.includes(w);})){areaFound=AREAS[i];break;}
+    }
+  }
+  if(!areaFound){
+    for(var i=0;i<AREAS.length;i++){
+      var words=norm(AREAS[i]).split(' ').filter(function(w){return w.length>3;});
+      if(words.some(function(w){return w.length>4&&T.includes(w);})){areaFound=AREAS[i];break;}
+    }
+  }
+  if(areaFound)res.area=areaFound;
+
+  // peso
+  var pm=txt.match(/(\d+[\.,]?\d*)\s*(kg|kilo|kilos|kgs|quilos)/i);
+  if(pm)res.peso=pm[1].replace(',','.');
+
+  // tipo
+  var inorgV=['INORGANICA','INORGANICO','INORGANIKA','INORGANIK','INNORGANICA','NO ORGANICA','NO RECICLABLE','RECICLAJE','RECICLABLE','PLASTICO','VIDRIO','LATA','METAL'];
+  var orgV=['ORGANICA','ORGANICO','COMIDA','RESTOS'];
+  var compV=['COMPOSTA','COMPOSTAR','COMPOSTAS'];
+  if(compV.some(function(v){return T.includes(norm(v));}))res.tipo='Composta';
+  else if(inorgV.some(function(v){return T.includes(norm(v));}))res.tipo='Inorg\u00e1nica';
+  else if(orgV.some(function(v){return T.includes(norm(v));}))res.tipo='Org\u00e1nica';
+
+  // turno
+  if(T.match(/(?:PRIMER|PRIMERO|1ER|UNO|1)\s*TURNO|TURNO\s*(?:1|UNO|PRIMERO)/))res.turno='Turno 1';
+  else if(T.match(/(?:SEGUNDO|2DO|DOS|2)\s*TURNO|TURNO\s*(?:2|DOS|SEGUNDO)/))res.turno='Turno 2';
+  else if(T.match(/(?:TERCER|TERCERO|3ER|TRES|3)\s*TURNO|TURNO\s*(?:3|TRES|TERCERO)/))res.turno='Turno 3';
+  else res.turno=getTurnoActual();
+
+  return res;
+}
+
+function aplicar(res){
+  if(res.num){document.getElementById('inp-num').value=res.num;buscarColab(res.num);}
+  if(res.area){document.getElementById('inp-area').value=res.area;updArea();}
+  if(res.peso){document.getElementById('inp-peso').value=res.peso;updPeso();}
+  if(res.tipo)selTipo(res.tipo);
+  if(res.turno)selTurno(res.turno);
+}
+
+// ── AUTO INPUT ──
+function onInput(txt){
+  clearTimeout(autoTimer);
+  if(!txt.trim()){setStatus('idle','Empieza a dictar para auto-detectar');resetProgress();return;}
+  setStatus('detecting','Detectando datos...');
+  autoTimer=setTimeout(function(){
+    var res=parseTxt(txt);
+    aplicar(res);
+    var ok=[res.num,res.area,res.peso,res.tipo].filter(Boolean).length;
+    updateProgress(res);
+    if(ok===4){
+      setStatus('success','Todo detectado - guardando en <span class="countdown" id="cd">3</span>');
+      var n=3;
+      var iv=setInterval(function(){
+        n--;var cd=document.getElementById('cd');if(cd)cd.textContent=n;
+        if(n<=0){clearInterval(iv);guardarAuto();}
+      },1000);
+    } else {
+      setStatus('success',ok+'/4 detectados - corrige lo faltante');
+    }
+  },1200);
+}
+
+function updateProgress(res){
+  var set=function(id,ok){var el=document.getElementById(id);el.classList.remove('ok','missing');el.classList.add(ok?'ok':'missing');};
+  set('prog-num',!!(res.num&&res.nombre));
+  set('prog-area',!!res.area);
+  set('prog-peso',!!res.peso);
+  set('prog-tipo',!!res.tipo);
+  var pt=document.getElementById('prog-turno');if(pt){pt.classList.add('ok');pt.classList.remove('missing');}
+}
+
+function resetProgress(){
+  ['prog-num','prog-area','prog-peso','prog-tipo'].forEach(function(id){
+    var el=document.getElementById(id);el.classList.remove('ok','missing');
+  });
+}
+
+// ── UI HELPERS ──
+function buscarColab(v){
+  var el=document.getElementById('colab-result');
+  if(!v){el.innerHTML='';return;}
+  var n=COLAB[v];
+  if(n)el.innerHTML='<div style="background:rgba(0,200,150,0.08);border:1px solid rgba(0,200,150,0.2);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--green);font-weight:600;margin-top:4px">✅ '+v+' · '+n+'</div>';
+  else if(v.length>=4)el.innerHTML='<div style="background:rgba(255,107,107,0.08);border:1px solid rgba(255,107,107,0.2);border-radius:8px;padding:7px 12px;font-size:13px;color:var(--red);margin-top:4px">⚠️ No encontrado</div>';
+  else el.innerHTML='';
+}
+function updArea(){var v=document.getElementById('inp-area').value;document.getElementById('area-confirm').textContent=v?'✅ '+v:'';}
+function updPeso(){var v=document.getElementById('inp-peso').value;document.getElementById('peso-display').textContent=v?'⚖️ '+parseFloat(v).toFixed(1)+' kg':'';}
+
+function selTipo(tipo){
+  tipoSel=tipo;
+  ['org','inorg','comp'].forEach(function(id){var el=document.getElementById('pill-'+id);el.style.color='';el.style.borderColor='';el.style.background='';});
+  var map={'Org\u00e1nica':'org','Inorg\u00e1nica':'inorg',Composta:'comp'};
+  var el=document.getElementById('pill-'+map[tipo]);
+  if(!el)return;
+  var s=TIPO_STYLES[tipo];
+  el.style.color=s[0];el.style.borderColor=s[1];el.style.background=s[2];
+}
+
+function selTurno(turno){
+  turnoSel=turno;
+  ['t1','t2','t3'].forEach(function(id){var el=document.getElementById('pill-'+id);if(el){el.style.color='';el.style.borderColor='';el.style.background='';}});
+  var map={'Turno 1':'t1','Turno 2':'t2','Turno 3':'t3'};
+  var el=document.getElementById('pill-'+map[turno]);
+  if(el){el.style.color='var(--green)';el.style.borderColor='rgba(0,200,150,0.5)';el.style.background='rgba(0,200,150,0.12)';}
+  var conf=document.getElementById('turno-confirm');if(conf)conf.textContent='✅ '+turno;
+}
+
+// ── GUARDAR ──
+function guardarAuto(){
+  var num=document.getElementById('inp-num').value;
+  var area=document.getElementById('inp-area').value;
+  var peso=parseFloat(document.getElementById('inp-peso').value);
+  if(!num||!area||!peso||peso<=0||!tipoSel)return;
+  if(!turnoSel)turnoSel=getTurnoActual();
+  _guardar(num,area,peso,tipoSel,turnoSel);
+}
+
+function guardar(){
+  var num=document.getElementById('inp-num').value;
+  var area=document.getElementById('inp-area').value;
+  var peso=parseFloat(document.getElementById('inp-peso').value);
+  if(!num)return toast('Falta numero de colaborador',true);
+  if(!area)return toast('Falta el area',true);
+  if(!peso||peso<=0)return toast('Falta el peso',true);
+  if(!tipoSel)return toast('Falta el tipo de residuo',true);
+  if(!turnoSel)turnoSel=getTurnoActual();
+  _guardar(num,area,peso,tipoSel,turnoSel);
+}
+
+function _guardar(num,area,peso,tipo,turno){
+  var d=new Date(),p=function(n){return String(n).padStart(2,'0');};
+  var reg={id:Date.now(),fecha:p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()),num:num,nombre:COLAB[num]||'Desconocido',area:area,peso:peso,tipo:tipo,turno:turno||getTurnoActual()};
+  registros.unshift(reg);
+  localStorage.setItem('sunrise_v4',JSON.stringify(registros));
+  limpiarForm();
+  renderStats();
+  toast('✅ '+area+' · '+peso+' kg');
+  setTimeout(function(){switchTab('lista');},500);
+  setTimeout(function(){switchTab('registro');},2200);
+}
+
+function limpiarForm(){
+  document.getElementById('voz-campo').value='';
+  document.getElementById('inp-num').value='';document.getElementById('colab-result').innerHTML='';
+  document.getElementById('inp-area').value='';document.getElementById('area-confirm').textContent='';
+  document.getElementById('inp-peso').value='';document.getElementById('peso-display').textContent='';
+  ['org','inorg','comp'].forEach(function(id){var el=document.getElementById('pill-'+id);el.style.color='';el.style.borderColor='';el.style.background='';});
+  ['t1','t2','t3'].forEach(function(id){var el=document.getElementById('pill-'+id);if(el){el.style.color='';el.style.borderColor='';el.style.background='';}});
+  var tc=document.getElementById('turno-confirm');if(tc)tc.textContent='';
+  tipoSel='';turnoSel='';resetProgress();
+  setStatus('idle','Empieza a dictar para auto-detectar');
+  setTimeout(function(){selTurno(getTurnoActual());},100);
+}
+
+// ── STATS ──
+function getTotales(regs){
+  var r=regs||registros;
+  var tOrg=r.filter(function(x){return x.tipo==='Org\u00e1nica'||x.tipo==='Organica';}).reduce(function(a,x){return a+x.peso;},0);
+  var tInorg=r.filter(function(x){return x.tipo==='Inorg\u00e1nica'||x.tipo==='Inorganica';}).reduce(function(a,x){return a+x.peso;},0);
+  var tComp=r.filter(function(x){return x.tipo==='Composta';}).reduce(function(a,x){return a+x.peso;},0);
+  return{org:tOrg,inorg:tInorg,comp:tComp,total:tOrg+tInorg+tComp};
+}
+
+function renderStats(){
+  var t=getTotales();
+  document.getElementById('stat-total').textContent=t.total.toFixed(1)+' kg';
+  document.getElementById('stat-org').textContent=t.org.toFixed(1)+' kg';
+  document.getElementById('stat-inorg').textContent=t.inorg.toFixed(1)+' kg';
+  document.getElementById('stat-comp').textContent=t.comp.toFixed(1)+' kg';
+  document.getElementById('count-badge').textContent=registros.length;
+  renderSemanaStats();
+}
+
+function renderSemanaStats(){
+  var card=document.getElementById('semana-card');
+  if(semana.length===0){card.style.display='none';return;}
+  card.style.display='block';
+  var totalSemana=0;
+  semana.forEach(function(dia){dia.registros.forEach(function(r){totalSemana+=r.peso;});});
+  // agregar hoy si hay registros
+  var t=getTotales();
+  totalSemana+=t.total;
+  document.getElementById('stat-semana').textContent=totalSemana.toFixed(1)+' kg';
+  document.getElementById('stat-dias-semana').textContent=(semana.length+(registros.length>0?1:0))+' dias registrados';
+}
+
+// ── VISTA POR ÁREAS ──
+function renderAreas(){
+  var el=document.getElementById('areas-list');
+  if(!registros.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)">Sin registros aun</div>';return;}
+  
+  // agrupar por área
+  var grupos={};
+  registros.forEach(function(r){
+    if(!grupos[r.area])grupos[r.area]={pesajes:[],total:0,tipos:{Org:0,Inorg:0,Comp:0}};
+    grupos[r.area].pesajes.push(r);
+    grupos[r.area].total+=r.peso;
+    if(r.tipo==='Org\u00e1nica'||r.tipo==='Organica')grupos[r.area].tipos.Org+=r.peso;
+    else if(r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')grupos[r.area].tipos.Inorg+=r.peso;
+    else if(r.tipo==='Composta')grupos[r.area].tipos.Comp+=r.peso;
+  });
+
+  // ordenar por total desc
+  var sorted=Object.keys(grupos).sort(function(a,b){return grupos[b].total-grupos[a].total;});
+  
+  el.innerHTML=sorted.map(function(area){
+    var g=grupos[area];
+    var pesajesHTML=g.pesajes.map(function(r,i){
+      var colors=TIPO_COLORS[r.tipo]||['#e8ecf0','rgba(255,255,255,0.05)'];
+      return'<div class="pesaje-row"><span style="color:var(--muted);font-size:12px">#'+(g.pesajes.length-i)+'</span><span style="color:var(--muted);font-size:12px">'+r.fecha.split(' ')[1]+'</span><span style="color:'+colors[0]+';font-weight:700">'+r.peso.toFixed(1)+' kg</span><span class="badge" style="background:'+colors[1]+';color:'+colors[0]+'">'+r.tipo+'</span></div>';
+    }).join('');
+    
+    return'<div class="area-group"><div class="area-header"><div><div style="font-weight:700;font-size:14px">📍 '+area+'</div><div style="font-size:11px;color:var(--muted)">'+g.pesajes.length+' pesajes</div></div><div style="font-size:20px;font-weight:800;font-family:monospace;color:var(--green)">'+g.total.toFixed(1)+' kg</div></div><div class="area-pesajes">'+pesajesHTML+'</div><div class="area-total"><span style="color:var(--muted);font-size:12px">🟠 '+g.tipos.Org.toFixed(1)+' · 🔵 '+g.tipos.Inorg.toFixed(1)+' · 🟣 '+g.tipos.Comp.toFixed(1)+' kg</span><span style="color:var(--green)">Total: '+g.total.toFixed(1)+' kg</span></div></div>';
+  }).join('');
+}
+
+// ── LISTA ──
+function renderLista(){
+  var el=document.getElementById('registros-list');
+  if(!registros.length){el.innerHTML='<div style="text-align:center;padding:40px;color:var(--muted)"><div style="font-size:44px;margin-bottom:10px">🌅</div><p>Sin registros aun</p></div>';return;}
+  el.innerHTML=registros.map(function(r){
+    var colors=TIPO_COLORS[r.tipo]||['#e8ecf0','rgba(255,255,255,0.05)'];
+    return'<div class="area-group" style="border-left:3px solid '+colors[0]+'"><div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start"><div><div style="display:flex;align-items:center;gap:7px;margin-bottom:5px;flex-wrap:wrap"><span class="badge" style="background:'+colors[1]+';color:'+colors[0]+'">'+r.tipo+'</span><span style="font-size:10px;color:var(--green);font-weight:700;background:rgba(0,200,150,0.1);padding:2px 7px;border-radius:18px">'+r.turno+'</span><span style="font-size:11px;color:var(--muted)">'+r.fecha+'</span></div><div style="font-size:22px;font-weight:800;font-family:monospace;color:'+colors[0]+'">'+r.peso.toFixed(1)+' kg</div><div style="font-size:12px;color:var(--muted);margin-top:3px">👤 '+r.num+' · '+r.nombre+'</div><div style="font-size:12px;color:var(--muted)">📍 '+r.area+'</div></div><button onclick="eliminar('+r.id+')" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:17px;padding:3px 7px">✕</button></div></div>';
+  }).join('');
+}
+
+function eliminar(id){
+  registros=registros.filter(function(r){return r.id!==id;});
+  localStorage.setItem('sunrise_v4',JSON.stringify(registros));
+  renderLista();renderStats();toast('Eliminado');
+}
+
+// ── EXCEL DÍA ──
+function exportarDia(){
+  var regs=registros;
+  if(!regs.length)return toast('Sin registros',true);
+  var headers=["#","Fecha","Turno","N Colaborador","Nombre","Area","Organica (kg)","Inorganica (kg)","Composta (kg)","Total (kg)"];
+  
+  // filas individuales
+  var rows=regs.map(function(r,i){
+    return[i+1,r.fecha,r.turno||'',r.num,r.nombre,r.area,
+      (r.tipo==='Org\u00e1nica'||r.tipo==='Organica')?r.peso:0,
+      (r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')?r.peso:0,
+      r.tipo==='Composta'?r.peso:0,r.peso];
+  });
+
+  // subtotales por área
+  var grupos={};
+  regs.forEach(function(r){
+    if(!grupos[r.area])grupos[r.area]={org:0,inorg:0,comp:0,total:0};
+    if(r.tipo==='Org\u00e1nica'||r.tipo==='Organica')grupos[r.area].org+=r.peso;
+    else if(r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')grupos[r.area].inorg+=r.peso;
+    else if(r.tipo==='Composta')grupos[r.area].comp+=r.peso;
+    grupos[r.area].total+=r.peso;
+  });
+
+  rows.push([]);
+  rows.push(["","SUBTOTALES POR AREA","","","","","Organica","Inorganica","Composta","Total"]);
+  Object.keys(grupos).forEach(function(area){
+    var g=grupos[area];
+    rows.push(["","",area,"","","",g.org.toFixed(1),g.inorg.toFixed(1),g.comp.toFixed(1),g.total.toFixed(1)]);
+  });
+
+  var t=getTotales();
+  rows.push([]);
+  rows.push(["","","","","","TOTAL DIA",t.org.toFixed(1),t.inorg.toFixed(1),t.comp.toFixed(1),t.total.toFixed(1)]);
+
+  var ws=XLSX.utils.aoa_to_sheet([headers].concat(rows));
+  ws['!cols']=[{wch:4},{wch:18},{wch:10},{wch:13},{wch:26},{wch:24},{wch:13},{wch:13},{wch:13},{wch:10}];
+  var wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Pesaje Sunrise');
+  var d=new Date();
+  XLSX.writeFile(wb,'Pesaje_Sunrise_'+d.getDate()+'-'+(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx');
+  toast('Excel del dia descargado');
+}
+
+// ── EXCEL SEMANA ──
+function exportarSemana(){
+  var todosSemana=[];
+  semana.forEach(function(dia){dia.registros.forEach(function(r){todosSemana.push(r);});});
+  registros.forEach(function(r){todosSemana.push(r);}); // incluir hoy
+
+  if(!todosSemana.length)return toast('Sin datos de semana',true);
+
+  var wb=XLSX.utils.book_new();
+
+  // hoja por día
+  var diasUnicos={};
+  todosSemana.forEach(function(r){
+    var d=r.fecha.split(' ')[0];
+    if(!diasUnicos[d])diasUnicos[d]=[];
+    diasUnicos[d].push(r);
+  });
+
+  Object.keys(diasUnicos).sort().forEach(function(fecha){
+    var regs=diasUnicos[fecha];
+    var headers=["#","Hora","Turno","N Colab","Nombre","Area","Organica","Inorganica","Composta","Total"];
+    var rows=regs.map(function(r,i){
+      return[i+1,r.fecha.split(' ')[1]||'',r.turno||'',r.num,r.nombre,r.area,
+        (r.tipo==='Org\u00e1nica'||r.tipo==='Organica')?r.peso:0,
+        (r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')?r.peso:0,
+        r.tipo==='Composta'?r.peso:0,r.peso];
+    });
+    var t=getTotales(regs);
+    rows.push(["","","","","","TOTAL",t.org.toFixed(1),t.inorg.toFixed(1),t.comp.toFixed(1),t.total.toFixed(1)]);
+    var ws=XLSX.utils.aoa_to_sheet([headers].concat(rows));
+    ws['!cols']=[{wch:4},{wch:8},{wch:8},{wch:10},{wch:22},{wch:20},{wch:10},{wch:10},{wch:10},{wch:8}];
+    XLSX.utils.book_append_sheet(wb,ws,fecha.replace(/\//g,'-'));
+  });
+
+  // hoja resumen semana
+  var resHeaders=["Dia","Registros","Organica (kg)","Inorganica (kg)","Composta (kg)","Total (kg)"];
+  var resRows=Object.keys(diasUnicos).sort().map(function(fecha){
+    var regs=diasUnicos[fecha];
+    var t=getTotales(regs);
+    return[fecha,regs.length,t.org.toFixed(1),t.inorg.toFixed(1),t.comp.toFixed(1),t.total.toFixed(1)];
+  });
+  var tSem=getTotales(todosSemana);
+  resRows.push(["TOTAL SEMANA",todosSemana.length,tSem.org.toFixed(1),tSem.inorg.toFixed(1),tSem.comp.toFixed(1),tSem.total.toFixed(1)]);
+  var wsRes=XLSX.utils.aoa_to_sheet([resHeaders].concat(resRows));
+  wsRes['!cols']=[{wch:12},{wch:10},{wch:14},{wch:14},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,wsRes,'Resumen Semana');
+
+  var d=new Date();
+  XLSX.writeFile(wb,'Pesaje_Sunrise_Semana_'+(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx');
+  toast('Excel semanal descargado');
+}
+
+// ── CERRAR DÍA (guarda en semana) ──
+function cerrarDia(){
+  if(!registros.length){toast('Sin registros',true);return;}
+  if(!confirm('Cerrar el dia?\n\nLos registros se guardaran en el historial semanal.'))return;
+  var d=new Date();
+  var fecha=d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+  semana.push({fecha:fecha,registros:registros.slice()});
+  localStorage.setItem('sunrise_semana',JSON.stringify(semana));
+  registros=[];
+  localStorage.setItem('sunrise_v4',JSON.stringify(registros));
+  renderStats();renderLista();
+  toast('Dia cerrado y guardado en semana');
+  switchTab('registro');
+}
+
+// ── WHATSAPP ──
+function compartirWhatsApp(){
+  if(!registros.length){toast('Sin registros',true);return;}
+  exportarDia();
+  setTimeout(function(){
+    var d=new Date();
+    var fecha=d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear();
+    var t=getTotales();
+    var msg=encodeURIComponent('Reporte Pesaje Sunrise\nFecha: '+fecha+'\n\nOrganica: '+t.org.toFixed(1)+' kg\nInorganica: '+t.inorg.toFixed(1)+' kg\nComposta: '+t.comp.toFixed(1)+' kg\nTotal: '+t.total.toFixed(1)+' kg\n\nExcel adjunto');
+    window.open('https://wa.me/?text='+msg,'_blank');
+  },1500);
+}
+
+// ── EMAIL ──
+function enviarCorreo(esAuto){
+  if(!registros.length){if(!esAuto)toast('Sin registros',true);return;}
+  var d=new Date();
+  var fecha=d.toLocaleDateString('es-MX',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  var t=getTotales();
+  if(!esAuto)toast('Enviando correo...');
+  emailjs.send(EJS_SVC,EJS_TPL,{
+    fecha:fecha,hotel:'Sunrise',
+    total:t.total.toFixed(1)+' kg | Org:'+t.org.toFixed(1)+' Inorg:'+t.inorg.toFixed(1)+' Comp:'+t.comp.toFixed(1),
+    registros:registros.length,
+    turno1:registros.filter(function(r){return r.turno==='Turno 1';}).length+' registros',
+    turno2:registros.filter(function(r){return r.turno==='Turno 2';}).length+' registros',
+    turno3:registros.filter(function(r){return r.turno==='Turno 3';}).length+' registros'
+  }).then(function(){
+    toast(esAuto?'Correo automatico enviado':'Correo enviado - revisa Gmail');
+    if(esAuto)cerrarDia();
+  }).catch(function(err){
+    console.error(err);
+    if(!esAuto)toast('Error al enviar correo',true);
+  });
+}
+
+// ── AUTO CHECKS ──
+function checkAuto(){
+  var ahora=new Date();
+  var h=ahora.getHours(),m=ahora.getMinutes();
+  var hoy=ahora.toLocaleDateString('es-MX');
+  var dom=ahora.getDay(); // 0=domingo
+
+  // 6am: correo diario y cerrar día
+  var ultimoDia=localStorage.getItem('sunrise_ultimo_dia');
+  if(h===6&&m<5&&ultimoDia!==hoy&&registros.length>0){
+    localStorage.setItem('sunrise_ultimo_dia',hoy);
+    enviarCorreo(true);
+  }
+
+  // Domingo 6am: Excel semanal
+  var ultimaSemana=localStorage.getItem('sunrise_ultima_semana');
+  if(dom===0&&h===6&&m<5&&ultimaSemana!==hoy&&(semana.length>0||registros.length>0)){
+    localStorage.setItem('sunrise_ultima_semana',hoy);
+    setTimeout(exportarSemana,3000);
+    // limpiar semana
+    setTimeout(function(){
+      semana=[];
+      localStorage.setItem('sunrise_semana',JSON.stringify(semana));
+      renderSemanaStats();
+      toast('Semana cerrada - nueva semana iniciada');
+    },5000);
+  }
+}
+
+setInterval(checkAuto,60000);
+renderBanner();renderStats();
+setInterval(renderBanner,30000);
+selTurno(getTurnoActual());
+</script>
+</body>
+</html>
