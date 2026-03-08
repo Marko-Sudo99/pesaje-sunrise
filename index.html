@@ -290,6 +290,19 @@ function setStatus(cls,msg){
 }
 
 // ── NORMALIZAR ──
+// ── CORRECCIONES DE VOZ ──
+function corregirDictado(txt){
+  var c=[
+    [/lava\s+losa/gi,'lavaloza'],
+    [/lava\s+loza/gi,'lavaloza'],
+    [/lavalosa/gi,'lavaloza'],
+    [/trattoria/gi,'tratoria'],
+    [/trattor[ií]a/gi,'tratoria'],
+  ];
+  c.forEach(function(p){txt=txt.replace(p[0],p[1]);});
+  return txt;
+}
+
 function norm(s){return s.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Z0-9\s]/g," ").replace(/\s+/g," ").trim();}
 
 // ── PARSE ──
@@ -374,6 +387,7 @@ function onInput(txt){
   if(!txt.trim()){setStatus('idle','Empieza a dictar para auto-detectar');resetProgress();return;}
   setStatus('detecting','Detectando datos...');
   autoTimer=setTimeout(function(){
+    txt=corregirDictado(txt);
     var res=parseTxt(txt);
     aplicar(res);
     var ok=[res.num,res.area,res.peso,res.tipo].filter(Boolean).length;
