@@ -53,6 +53,10 @@ input:focus,select:focus{border-color:var(--green)}
 .semana-card{background:rgba(0,200,150,0.05);border:1px solid rgba(0,200,150,0.2);border-radius:12px;padding:14px;margin-bottom:12px}
 .countdown{display:inline-block;width:26px;height:26px;border-radius:50%;background:rgba(0,200,150,0.2);color:var(--green);font-weight:900;font-size:13px;text-align:center;line-height:26px}
 </style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#00c896">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pesaje Sunrise">
 </head>
 <body>
 
@@ -64,6 +68,7 @@ input:focus,select:focus{border-color:var(--green)}
       <div style="font-size:10px;color:var(--muted)">Palace Resorts</div>
     </div>
     <span class="offline-badge" id="offline-badge">⚡ Sin internet</span>
+    <button id="btn-instalar" style="display:none;background:rgba(0,200,150,0.15);color:var(--green);border:1.5px solid rgba(0,200,150,0.3);padding:5px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer" onclick="instalarApp()">&#128242; Instalar</button>
   </div>
   <div class="top-btns">
     <button class="top-btn" style="background:rgba(0,200,150,0.15);color:var(--green)" onclick="exportarDia()">⬇️ Excel</button>
@@ -248,6 +253,12 @@ if (!navigator.onLine) {
 function toMins(t){var p=t.split(":");return parseInt(p[0])*60+parseInt(p[1]);}
 function nowMins(){var d=new Date();return d.getHours()*60+d.getMinutes();}
 function isAbierto(){return HORARIOS.some(function(h){return nowMins()>=toMins(h.i)&&nowMins()<=toMins(h.f);});}
+function bloquearFueraHorario(){
+  if(isAbierto())return false;
+  var prox=proximoH();
+  toast('Recepcion cerrada. Proximo: '+prox.i+' - '+prox.f,true);
+  return true;
+}
 function proximoH(){var n=nowMins();return HORARIOS.find(function(h){return toMins(h.i)>n;})||HORARIOS[0];}
 function getTurnoActual(){var h=new Date().getHours();if(h>=7&&h<15)return'Turno 1';if(h>=15&&h<23)return'Turno 2';return'Turno 3';}
 
@@ -453,6 +464,7 @@ function selTurno(turno){
 
 // ── GUARDAR ──
 function guardarAuto(){
+  if(bloquearFueraHorario())return;
   var num=document.getElementById('inp-num').value;
   var area=document.getElementById('inp-area').value;
   var peso=parseFloat(document.getElementById('inp-peso').value);
@@ -462,6 +474,7 @@ function guardarAuto(){
 }
 
 function guardar(){
+  if(bloquearFueraHorario())return;
   var num=document.getElementById('inp-num').value;
   var area=document.getElementById('inp-area').value;
   var peso=parseFloat(document.getElementById('inp-peso').value);
@@ -576,48 +589,54 @@ function eliminar(id){
   renderLista();renderStats();toast('Eliminado');
 }
 
-// ── EXCEL DÍA ──
+// -- EXCEL DIA --
 function exportarDia(){
   var regs=registros;
   if(!regs.length)return toast('Sin registros',true);
-  var headers=["#","Fecha","Turno","N Colaborador","Nombre","Area","Organica (kg)","Inorganica (kg)","Composta (kg)","Total (kg)"];
-  
-  // filas individuales
-  var rows=regs.map(function(r,i){
-    return[i+1,r.fecha,r.turno||'',r.num,r.nombre,r.area,
-      (r.tipo==='Org\u00e1nica'||r.tipo==='Organica')?r.peso:0,
-      (r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')?r.peso:0,
-      r.tipo==='Composta'?r.peso:0,r.peso];
-  });
-
-  // subtotales por área
-  var grupos={};
-  regs.forEach(function(r){
-    if(!grupos[r.area])grupos[r.area]={org:0,inorg:0,comp:0,total:0};
-    if(r.tipo==='Org\u00e1nica'||r.tipo==='Organica')grupos[r.area].org+=r.peso;
-    else if(r.tipo==='Inorg\u00e1nica'||r.tipo==='Inorganica')grupos[r.area].inorg+=r.peso;
-    else if(r.tipo==='Composta')grupos[r.area].comp+=r.peso;
-    grupos[r.area].total+=r.peso;
-  });
-
-  rows.push([]);
-  rows.push(["","SUBTOTALES POR AREA","","","","","Organica","Inorganica","Composta","Total"]);
-  Object.keys(grupos).forEach(function(area){
-    var g=grupos[area];
-    rows.push(["","",area,"","","",g.org.toFixed(1),g.inorg.toFixed(1),g.comp.toFixed(1),g.total.toFixed(1)]);
-  });
-
-  var t=getTotales();
-  rows.push([]);
-  rows.push(["","","","","","TOTAL DIA",t.org.toFixed(1),t.inorg.toFixed(1),t.comp.toFixed(1),t.total.toFixed(1)]);
-
-  var ws=XLSX.utils.aoa_to_sheet([headers].concat(rows));
-  ws['!cols']=[{wch:4},{wch:18},{wch:10},{wch:13},{wch:26},{wch:24},{wch:13},{wch:13},{wch:13},{wch:10}];
   var wb=XLSX.utils.book_new();
+  var allRows=[];
+  var headers=["#","Hora","N Colaborador","Nombre","Area","Organica (kg)","Inorganica (kg)","Composta (kg)","Total (kg)"];
+  var turnos=['Turno 1','Turno 2','Turno 3'];
+  var tLabels={'Turno 1':'TURNO 1 - 7am a 3pm','Turno 2':'TURNO 2 - 3pm a 11pm','Turno 3':'TURNO 3 - 11pm a 7am'};
+  var gOrg=0,gInorg=0,gComp=0,gTot=0;
+  turnos.forEach(function(turno){
+    var tregs=regs.filter(function(r){return r.turno===turno;});
+    if(!tregs.length)return;
+    allRows.push([tLabels[turno],'','','','','','','','']);
+    allRows.push(headers);
+    var tOrg=0,tInorg=0,tComp=0;
+    tregs.forEach(function(r,i){
+      var org=(r.tipo==='Orgánica'||r.tipo==='Organica')?r.peso:0;
+      var inorg=(r.tipo==='Inorgánica'||r.tipo==='Inorganica')?r.peso:0;
+      var comp=r.tipo==='Composta'?r.peso:0;
+      tOrg+=org;tInorg+=inorg;tComp+=comp;
+      allRows.push([i+1,r.fecha.split(' ')[1]||'',r.num,r.nombre,r.area,org||'',inorg||'',comp||'',r.peso]);
+    });
+    var grupos={};
+    tregs.forEach(function(r){
+      if(!grupos[r.area])grupos[r.area]={org:0,inorg:0,comp:0,tot:0};
+      var g=grupos[r.area];
+      if(r.tipo==='Orgánica'||r.tipo==='Organica')g.org+=r.peso;
+      else if(r.tipo==='Inorgánica'||r.tipo==='Inorganica')g.inorg+=r.peso;
+      else if(r.tipo==='Composta')g.comp+=r.peso;
+      g.tot+=r.peso;
+    });
+    allRows.push(['','-- Subtotal por area --','','','','Organica','Inorganica','Composta','Total']);
+    Object.keys(grupos).sort().forEach(function(area){
+      var g=grupos[area];
+      allRows.push(['','',area,'','',g.org?g.org.toFixed(1):'',g.inorg?g.inorg.toFixed(1):'',g.comp?g.comp.toFixed(1):'',g.tot.toFixed(1)]);
+    });
+    allRows.push(['','SUBTOTAL '+turno,'','','',tOrg.toFixed(1),tInorg.toFixed(1),tComp.toFixed(1),(tOrg+tInorg+tComp).toFixed(1)]);
+    allRows.push([]);
+    gOrg+=tOrg;gInorg+=tInorg;gComp+=tComp;gTot+=(tOrg+tInorg+tComp);
+  });
+  allRows.push(['TOTAL DEL DIA','','','','',gOrg.toFixed(1),gInorg.toFixed(1),gComp.toFixed(1),gTot.toFixed(1)]);
+  var ws=XLSX.utils.aoa_to_sheet(allRows);
+  ws['!cols']=[{wch:4},{wch:8},{wch:13},{wch:26},{wch:24},{wch:13},{wch:13},{wch:13},{wch:10}];
   XLSX.utils.book_append_sheet(wb,ws,'Pesaje Sunrise');
   var d=new Date();
   XLSX.writeFile(wb,'Pesaje_Sunrise_'+d.getDate()+'-'+(d.getMonth()+1)+'-'+d.getFullYear()+'.xlsx');
-  toast('Excel del dia descargado');
+  toast('Excel descargado por turnos');
 }
 
 // ── EXCEL SEMANA ──
@@ -753,6 +772,10 @@ function checkAuto(){
 }
 
 setInterval(checkAuto,60000);
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferredPrompt=e;var btn=document.getElementById('btn-instalar');if(btn)btn.style.display='inline-block';});
+function instalarApp(){if(!deferredPrompt)return;deferredPrompt.prompt();deferredPrompt.userChoice.then(function(){deferredPrompt=null;var btn=document.getElementById('btn-instalar');if(btn)btn.style.display='none';});}
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(e){console.log(e);});}
 renderBanner();renderStats();
 setInterval(renderBanner,30000);
 selTurno(getTurnoActual());
